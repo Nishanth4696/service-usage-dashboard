@@ -31,7 +31,7 @@ Dev with hot reload: `npm run dev:server` and `npm run dev:client` in two termin
 | Weekends have ~40% less traffic | Compare 7-day windows, not adjacent days; weekends are shaded in the chart |
 | web-gateway has no row on 10-19 (see above), so its prior week has 6 days | Cost change is compared per day, not as a weekly total (raw totals showed a fake +23%); marked with `*` |
 
-All of these are listed in the page under "Data quality" (`GET /api/issues`). The coverage check also reports any missing service/day.
+All of these are listed in the page under "Data quality" (`GET /api/issues`). A service that goes from 0% errors to 0.1% or more is also flagged, since a % change from zero is undefined. The coverage check also reports any missing service/day.
 
 ## Metric rules
 
@@ -41,6 +41,24 @@ All of these are listed in the page under "Data quality" (`GET /api/issues`). Th
 ## API
 
 `GET /api/meta`, `/api/summary`, `/api/timeseries` (both take `service`, `from`, `to`), `/api/issues`. Bad params return 400.
+
+## Scaling
+
+Measured on a generated file of 365,000 rows (1,000 services × 1 year, 40 MB):
+
+| Step | Before | After |
+|---|---|---|
+| Load + clean (once at startup) | 1.9 s | 1.4 s |
+| `/api/summary`, all services | 9.6 s | 60 ms first time, ~2 ms cached |
+| `/api/summary?service=…` | 13 ms | 8 ms |
+
+- Summary buckets rows by service and week in one pass (it used to rescan every row once per service).
+- Responses are cached per query (the data can't change while the server runs).
+- `/api/issues` returns counts per type and the first 200 messages, not all of them.
+- The page lists 25 services at a time with "Show more", flagged ones first. The chart drops its dots past 90 days. The service dropdown has type-ahead.
+- Requests time out after 15 s, and a newer filter cancels the old request.
+- Point the server at another file with `DATA_FILE=path/to/file.json npm start`. A missing or broken file exits with a one-line error.
+- Ceiling: the whole file is held in memory. Past a few hundred MB, stream-parse it or move it into a database.
 
 ## What I'd change with more time
 
