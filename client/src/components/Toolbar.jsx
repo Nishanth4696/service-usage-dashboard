@@ -16,8 +16,8 @@ export default function Toolbar({ meta, sum, f, setF, onReset }) {
             Service usage
           </h1>
           <p className="muted">
-            {meta ? `${short(meta.range.min)} – ${short(meta.range.max)} · ${meta.services.length} services` : 'Loading…'}
-            {sum?.total?.delta.errorRate != null && <> · last 7 days to {short(sum.anchor)} vs the 7 before</>}
+            {!meta ? 'Loading…' : meta.range.min ? `${short(meta.range.min)} – ${short(meta.range.max)} · ${meta.services.length.toLocaleString()} services` : 'No data loaded'}
+            {sum?.hasPrior && <> · last 7 days to {short(sum.anchor)} vs the 7 before</>}
           </p>
         </div>
         <div className="filters">

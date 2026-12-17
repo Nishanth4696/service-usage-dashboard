@@ -1,7 +1,7 @@
 import { METRICS } from '../format.js';
 import Delta from './Delta.jsx';
 
-export default function KpiCards({ total }) {
+export default function KpiCards({ total, hasPrior }) {
   return (
     <div className="cards">
       {Object.entries(METRICS).map(([k, m]) => (
@@ -10,7 +10,7 @@ export default function KpiCards({ total }) {
           <div className="big">{m.fmt(total.last[k])}</div>
           <div className="sub">
             <Delta v={total.delta[k]} incomplete={k === 'cost' && total.incomplete} />
-            <span>{total.delta[k] != null ? `vs ${m.fmt(total.prev[k])} prior 7d` : 'no prior week in range'}</span>
+            <span>{hasPrior ? `vs ${m.fmt(total.prev[k])} prior 7d` : 'no prior week in range'}</span>
           </div>
           <div className="hint">{m.hint}</div>
         </div>
