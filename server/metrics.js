@@ -11,7 +11,7 @@ export function aggregate(rows) {
     if (r.p95_ms != null) { p95w += r.p95_ms * r.requests; p95Req += r.requests; }
   }
   return {
-    requests, errors, cost: round(cost, 2), days: rows.length,
+    requests, errors, cost: costDays ? round(cost, 2) : null, days: rows.length,
     costPerDay: costDays ? cost / costDays : null,
     errorRate: requests ? errors / requests : null,
     p95: p95Req ? Math.round(p95w / p95Req) : null,
@@ -26,7 +26,9 @@ export function filterRows(rows, { service, from, to }) {
 }
 
 // Thresholds for "getting worse": relative change last 7 days vs the 7 before.
+// A service at 0 errors has no % change, so it's flagged once it reaches ERROR_FLOOR instead.
 export const THRESH = { errorRate: 0.5, p95: 0.25 };
+export const ERROR_FLOOR = 0.001; // 0.1%
 
 export function compare(rows, anchor, hasPrior = true) {
   const lastFrom = shift(anchor, -7), prevFrom = shift(anchor, -14);
@@ -45,14 +47,15 @@ function compareWindows(lastRows, prevRows, hasPrior) {
   const delta = { errorRate: rel(last.errorRate, prev.errorRate), p95: rel(last.p95, prev.p95), cost: rel(last.costPerDay, prev.costPerDay) };
   const incomplete = last.days !== prev.days;
   const flags = [];
-  if (prev.requests && delta.errorRate > THRESH.errorRate) flags.push('errors');
+  const fromZero = prev.requests && prev.errorRate === 0 && last.errorRate >= ERROR_FLOOR;
+  if ((prev.requests && delta.errorRate > THRESH.errorRate) || fromZero) flags.push('errors');
   if (prev.requests && delta.p95 > THRESH.p95) flags.push('latency');
   return { last, prev, delta, flags, incomplete };
 }
 
 export function summary(rows, q) {
   const sel = filterRows(rows, q);
-  if (!sel.length) return { empty: true, anchor: null, perService: [], total: null };
+  if (!sel.length) return { empty: true, anchor: null, hasPrior: false, perService: [], total: null };
   let anchor = '';
   for (const r of sel) if (r.date > anchor) anchor = r.date;
   // A 'from' that cuts into the prior week would compare against a partial week: show no comparison instead.
@@ -71,7 +74,7 @@ export function summary(rows, q) {
   const perService = [...by].map(([service, g]) => ({ service, ...compareWindows(g.last, g.prev, hasPrior) }));
   // Flagged services first so they're never buried in a long list, then by name.
   perService.sort((a, b) => (b.flags.length > 0) - (a.flags.length > 0) || (a.service < b.service ? -1 : 1));
-  return { empty: false, anchor, total: compareWindows(total.last, total.prev, hasPrior), perService };
+  return { empty: false, anchor, hasPrior, total: compareWindows(total.last, total.prev, hasPrior), perService };
 }
 
 export function timeseries(rows, q) {

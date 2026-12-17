@@ -243,3 +243,11 @@ details[open] summary { color: var(--accent-strong); }
 .btn:not(:disabled):hover { background: var(--accent-soft); border-color: var(--accent); }
 .btn:not(:disabled):active { transform: translateY(1px); }
 .btn.primary:disabled { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); opacity: .55; }
+
+/* Long lists */
+.more { display: flex; justify-content: center; margin-top: var(--s3); }
+h2 .count { vertical-align: 2px; }
+.dq-counts { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s4); }
+.dq-chip { display: inline-flex; align-items: center; gap: var(--s1); padding: 2px var(--s2); border: 1px solid var(--line); border-radius: var(--radius-pill); font-size: var(--fs-xs); color: var(--muted); }
+details ul { max-height: 360px; overflow-y: auto; }
+.status-more { padding: var(--s2) var(--s5) var(--s3); border-top: 1px solid var(--line-soft); }

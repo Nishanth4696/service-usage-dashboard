@@ -5,6 +5,7 @@ export default function Select({ label, value, options, onChange }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const root = useRef(null);
+  const typed = useRef({ text: '', at: 0 });
   const id = useId();
   const current = options.find((o) => o.value === value) ?? options[0];
 
@@ -22,24 +23,35 @@ export default function Select({ label, value, options, onChange }) {
     if (!open && ['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(k)) { e.preventDefault(); return show(); }
     if (!open) return;
     if (k === 'Escape') { e.preventDefault(); setOpen(false); }
-    else if (k === 'ArrowDown') { e.preventDefault(); setActive((i) => Math.min(options.length - 1, i + 1)); }
-    else if (k === 'ArrowUp') { e.preventDefault(); setActive((i) => Math.max(0, i - 1)); }
-    else if (k === 'Home') { e.preventDefault(); setActive(0); }
-    else if (k === 'End') { e.preventDefault(); setActive(options.length - 1); }
-    else if (k === 'Enter' || k === ' ') { e.preventDefault(); choose(options[active]); }
+    else if (k === 'ArrowDown' || k === 'ArrowUp') {
+      e.preventDefault();
+      setActive((i) => { const n = Math.max(0, Math.min(options.length - 1, i + (k === 'ArrowDown' ? 1 : -1))); document.getElementById(`${id}-${n}`)?.scrollIntoView({ block: 'nearest' }); return n; });
+    }
+    else if (k === 'Home' || k === 'End') {
+      e.preventDefault();
+      const n = k === 'Home' ? 0 : options.length - 1;
+      setActive(n); document.getElementById(`${id}-${n}`)?.scrollIntoView({ block: 'nearest' });
+    }
+    else if (k === 'Enter' || (k === ' ' && Date.now() - typed.current.at > 700)) { e.preventDefault(); choose(options[active]); }
     else if (k === 'Tab') setOpen(false);
+    else if (k.length === 1) { // type-ahead: jump to the first option starting with what was typed
+      const now = Date.now(), t = typed.current;
+      t.text = (now - t.at < 700 ? t.text : '') + k.toLowerCase(); t.at = now;
+      const i = options.findIndex((o) => o.label.toLowerCase().startsWith(t.text));
+      if (i >= 0) { setActive(i); document.getElementById(`${id}-${i}`)?.scrollIntoView({ block: 'nearest' }); }
+    }
   };
 
   return (
     <div className={'field select' + (open ? ' open' : '')} ref={root}>
       <span id={id + 'l'}>{label}</span>
-      <button type="button" className="select-trigger" aria-haspopup="listbox" aria-expanded={open}
+      <button type="button" className="select-trigger" aria-haspopup="listbox" aria-expanded={open} aria-controls={id + 'list'}
         aria-labelledby={`${id}l ${id}v`} aria-activedescendant={open ? `${id}-${active}` : undefined}
         onClick={() => (open ? setOpen(false) : show())} onKeyDown={onKey}>
         <span id={id + 'v'}>{current.label}</span>
       </button>
       {open && (
-        <ul className="menu" role="listbox" aria-labelledby={id + 'l'}>
+        <ul className="menu" id={id + 'list'} role="listbox" aria-labelledby={id + 'l'}>
           {options.map((o, i) => (
             <li key={o.value} id={`${id}-${i}`} role="option" aria-selected={o.value === value}
               className={i === active ? 'active' : ''} onMouseEnter={() => setActive(i)} onMouseDown={(e) => { e.preventDefault(); choose(o); }}>
