@@ -1,0 +1,16 @@
+{
+  "name": "service-usage-dashboard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "postinstall": "npm --prefix client install",
+    "build": "npm --prefix client run build",
+    "start": "npm run build && node server/index.js",
+    "dev:server": "node --watch server/index.js",
+    "dev:client": "npm --prefix client run dev",
+    "test": "node --test server/*.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
