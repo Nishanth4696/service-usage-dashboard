@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ms, pct } from '../format.js';
 import Delta from './Delta.jsx';
 
@@ -10,7 +11,9 @@ const RefreshIcon = () => (
 const time = (d) => d?.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
 export default function StatusBanner({ perService, hasPrior, onRefresh, refreshing, checkedAt }) {
+  const [all, setAll] = useState(false);
   const flagged = perService.filter((s) => s.flags.length);
+  const shown = all ? flagged : flagged.slice(0, 10);
   const tone = flagged.length ? 'warn' : hasPrior ? 'ok' : 'info';
   const title = flagged.length ? `Needs attention · ${flagged.length} ${flagged.length === 1 ? 'service' : 'services'}`
     : hasPrior ? 'All clear' : 'No comparison';
@@ -28,7 +31,7 @@ export default function StatusBanner({ perService, hasPrior, onRefresh, refreshi
 
       {flagged.length > 0 ? (
         <ul className="status-list">
-          {flagged.map((s) => (
+          {shown.map((s) => (
             <li key={s.service}>
               <span className="svc"><span className="svc-label">Service</span><code className="svc-name">{s.service}</code></span>
               {s.flags.includes('errors') && (
@@ -40,7 +43,11 @@ export default function StatusBanner({ perService, hasPrior, onRefresh, refreshi
             </li>
           ))}
         </ul>
-      ) : (
+      ) : null}
+      {flagged.length > shown.length && (
+        <div className="status-more"><button className="btn btn-sm" onClick={() => setAll(true)}>Show all {flagged.length.toLocaleString()} flagged</button></div>
+      )}
+      {flagged.length === 0 && (
         <p className="status-body">
           {hasPrior
             ? 'No service got worse week over week (error rate +50% or p95 +25%).'
