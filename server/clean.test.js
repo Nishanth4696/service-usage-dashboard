@@ -87,3 +87,39 @@ test('impossible calendar dates are rejected', () => {
   assert.equal(validDate('2026-02-31'), false);
   assert.equal(validDate('2026-02-28'), true);
 });
+
+test('big input: one-pass summary matches per-service compare, flagged services come first', () => {
+  const rows = [];
+  for (let d = 1; d <= 28; d++) for (let s = 0; s < 300; s++) {
+    rows.push(row({ date: `2026-02-${String(d).padStart(2, '0')}`, service: 'svc-' + String(s).padStart(3, '0'), errors: s === 250 && d > 21 ? 50 : 5 }));
+  }
+  const { rows: clean_ } = clean(rows);
+  const t = performance.now();
+  const s = summary(clean_, {});
+  assert.ok(performance.now() - t < 1000, 'summary of 8,400 rows x 300 services should be well under a second');
+  assert.equal(s.perService.length, 300);
+  assert.equal(s.perService[0].service, 'svc-250');           // the only worsening one, listed first
+  assert.deepEqual(s.perService[0].flags, ['errors']);
+  const ref = compare(clean_.filter((r) => r.service === 'svc-007'), s.anchor);
+  assert.deepEqual(s.perService.find((x) => x.service === 'svc-007').last, ref.last);
+});
+
+test('a service going from 0 errors to some is flagged; all-invalid cost is null, not $0', () => {
+  const rows = Array.from({ length: 14 }, (_, i) => row({ date: day(i + 1), errors: i + 1 > 7 ? 5 : 0, cost_usd: -1 }));
+  const s = summary(clean(rows).rows, {});
+  assert.deepEqual(s.perService[0].flags, ['errors']);
+  assert.equal(s.total.last.cost, null);
+});
+
+test('a mistyped year does not explode into millions of missing-day issues; non-array input is reported', () => {
+  const r = clean([row({ date: '2026-02-01' }), row({ date: '2206-02-01' })]);
+  assert.ok(r.issues.length < 5);
+  assert.ok(types(r).includes('range'));
+  assert.deepEqual(types(clean({})), ['dropped']);
+});
+
+test('summary says whether a prior week exists, independent of error counts', () => {
+  const rows = Array.from({ length: 14 }, (_, i) => row({ date: day(i + 1), errors: 0 }));
+  assert.equal(summary(rows, {}).hasPrior, true);
+  assert.equal(summary(rows, { from: day(10) }).hasPrior, false);
+});

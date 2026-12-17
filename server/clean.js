@@ -17,6 +17,7 @@ export function clean(raw) {
 
   // 1. Validate + normalize names ("Payments-API " -> "payments-api")
   const valid = [];
+  if (!Array.isArray(raw)) note('dropped', 'File is not a JSON array of rows; nothing loaded', null);
   for (const r of Array.isArray(raw) ? raw : []) {
     if (!r || !validDate(r.date) || typeof r.service !== 'string' || !r.service.trim() ||
         !isNum(r.requests) || r.requests < 0 || !isNum(r.errors) || r.errors < 0) {
@@ -79,17 +80,26 @@ export function clean(raw) {
   rows.sort((a, b) => cmp(a.date, b.date) || cmp(a.service, b.service));
 
   // 5. Coverage: every service should have a row on every day in range
+  // Guards: one typo'd year (2206 for 2026) must not turn into millions of "missing" notes at startup.
   const services = [...new Set(rows.map((r) => r.service))].sort();
-  if (rows.length) {
-    for (let t = Date.parse(rows[0].date + 'T00:00:00Z'); t <= Date.parse(rows.at(-1).date + 'T00:00:00Z'); t += 864e5) {
+  const MAX_SPAN_DAYS = 3660, MAX_MISSING_NOTES = 1000;
+  const start = rows.length ? Date.parse(rows[0].date + 'T00:00:00Z') : 0;
+  const end = rows.length ? Date.parse(rows.at(-1).date + 'T00:00:00Z') : 0;
+  if (rows.length && (end - start) / 864e5 > MAX_SPAN_DAYS) {
+    note('range', `Dates run from ${rows[0].date} to ${rows.at(-1).date} (over 10 years); check for a mistyped year. Gap check skipped`, null);
+  } else if (rows.length) {
+    let missingCount = 0;
+    for (let t = start; t <= end; t += 864e5) {
       const d = new Date(t).toISOString().slice(0, 10);
       const missing = services.filter((s) => !byKey.has(d + '|' + s));
       for (const s of missing) {
+        if (++missingCount > MAX_MISSING_NOTES) continue;
         const q = quarantinedByDate.get(d);
         const hint = q && missing.length === 1 ? ` (excluded "${q.rawService}" row on that day looks like it belongs to ${s})` : '';
         note('missing', `No row for ${s} on ${d}${hint}`, { date: d, service: s });
       }
     }
+    if (missingCount > MAX_MISSING_NOTES) note('missing', `…and ${missingCount - MAX_MISSING_NOTES} more missing service-days not listed`, null);
   }
 
   return { rows, services, issues };
